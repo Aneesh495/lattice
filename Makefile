@@ -23,6 +23,7 @@ NATIVE_SRCS = native/src/crc32c.c \
               native/src/latticenet.c
 
 NATIVE_OBJS = $(patsubst native/src/%.c, build/%.o, $(NATIVE_SRCS))
+NATIVE_DEPS = $(NATIVE_OBJS:.o=.d)
 
 GST = gst
 GST_FLAGS = -q
@@ -38,7 +39,9 @@ build:
 	mkdir -p build
 
 build/%.o: native/src/%.c | build
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+
+-include $(NATIVE_DEPS)
 
 native: $(NATIVE_LIB)
 
