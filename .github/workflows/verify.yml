@@ -15,3 +15,13 @@ jobs:
         with:
           python-version: '3.11'
       - run: make test-native test-python
+      - name: Build and exercise the installed SDK
+        shell: bash
+        run: |
+          wheelhouse="$RUNNER_TEMP/lattice-wheelhouse"
+          python -m pip wheel --no-deps --wheel-dir "$wheelhouse" .
+          python -m venv "$RUNNER_TEMP/lattice-venv"
+          sdk="$RUNNER_TEMP/lattice-venv/bin/python"
+          "$sdk" -m pip install --no-index --no-deps "$wheelhouse"/pylattice-*.whl
+          cd "$RUNNER_TEMP"
+          "$sdk" -I -m unittest discover -s "$GITHUB_WORKSPACE/python/tests" -v
