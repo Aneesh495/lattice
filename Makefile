@@ -79,4 +79,4 @@ verify:
 	@python3 scripts/verify_project.py
 
 clean:
-	rm -rf build $(LIB_DIR) $(NATIVE_TEST_BIN) data
+	rm -rf build $(LIB_DIR) $(NATIVE_TEST_BIN)
