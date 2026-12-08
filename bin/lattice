@@ -18,10 +18,17 @@ FileStream fileIn: 'src/Gateway/LatticeCLI.st'.
 LatticeCLI runWithArgs: #('version').
 EOF
         ;;
-    help)
-        gst -q -f - help << 'EOF'
-FileStream fileIn: 'src/Gateway/LatticeCLI.st'.
-LatticeCLI runWithArgs: #('help').
+    help|-h|--help)
+        cat << 'EOF'
+Usage: lattice <command>
+
+Commands:
+  status       Show local topology
+  test         Run the verification suite
+  bench        Run benchmarks
+  version      Print engine version
+  repl         Start the Smalltalk REPL
+  help         Show this help
 EOF
         ;;
     status)
