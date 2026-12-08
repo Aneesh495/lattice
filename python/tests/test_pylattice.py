@@ -3,6 +3,8 @@ test_pylattice.py: Unit and Wire Integration Tests for Python Client SDK
 """
 
 import unittest
+from unittest.mock import patch
+from pylattice.client import LatticeClient
 from pylattice.wire import CRC32C, WireFrame, Opcode
 from pylattice.proxy import GrainProxy
 
@@ -28,6 +30,18 @@ class DummyClient:
 
 
 class TestPyLattice(unittest.TestCase):
+
+    def test_connect_closes_failed_socket_and_can_retry(self):
+        client = LatticeClient()
+        with patch("pylattice.client.socket.socket") as make_socket:
+            failed = make_socket.return_value
+            failed.connect.side_effect = ConnectionRefusedError("test refusal")
+            with self.assertRaises(ConnectionRefusedError):
+                client.connect()
+            failed.close.assert_called_once_with()
+            failed.connect.side_effect = None
+            client.connect()
+            self.assertEqual(make_socket.call_count, 2)
 
     def test_crc32c_standard_rfc_vector(self):
         data = b"123456789"
