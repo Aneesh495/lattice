@@ -26,7 +26,11 @@ class LatticeClient:
         with self._lock:
             if self._sock is None:
                 s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                s.connect((self.host, self.port))
+                try:
+                    s.connect((self.host, self.port))
+                except OSError:
+                    s.close()
+                    raise
                 self._sock = s
 
     def close(self):
