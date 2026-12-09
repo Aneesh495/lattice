@@ -19,7 +19,9 @@ jobs:
         shell: bash
         run: |
           wheelhouse="$RUNNER_TEMP/lattice-wheelhouse"
-          python -m pip wheel --no-deps --wheel-dir "$wheelhouse" .
+          python -m pip install build==1.2.2.post1
+          # By default build makes the wheel from the unpacked source archive.
+          python -m build --outdir "$wheelhouse"
           python -m venv "$RUNNER_TEMP/lattice-venv"
           sdk="$RUNNER_TEMP/lattice-venv/bin/python"
           "$sdk" -m pip install --no-index --no-deps "$wheelhouse"/pylattice-*.whl
