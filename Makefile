@@ -3,7 +3,6 @@
 
 CC ?= clang
 CFLAGS ?= -O3 -Wall -Wextra -Werror -pedantic -std=c11 -fPIC -I./native/include
-LDFLAGS ?= -shared
 
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Darwin)
@@ -46,7 +45,7 @@ build/%.o: native/src/%.c | build
 native: $(NATIVE_LIB)
 
 $(NATIVE_LIB): $(NATIVE_OBJS) | $(LIB_DIR)
-	$(CC) $(DYNLIB_FLAGS) -o $@ $(NATIVE_OBJS)
+	$(CC) $(DYNLIB_FLAGS) $(LDFLAGS) -o $@ $(NATIVE_OBJS) $(LDLIBS)
 
 test-native: $(NATIVE_LIB)
 	$(CC) $(CFLAGS) -o $(NATIVE_TEST_BIN) native/tests/test_native.c -L$(LIB_DIR) -llatticenet
