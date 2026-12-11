@@ -3,7 +3,7 @@ test_pylattice.py: Unit and Wire Integration Tests for Python Client SDK
 """
 
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from pylattice.client import LatticeClient
 from pylattice.wire import CRC32C, WireFrame, Opcode
 from pylattice.proxy import GrainProxy
@@ -42,6 +42,23 @@ class TestPyLattice(unittest.TestCase):
             failed.connect.side_effect = None
             client.connect()
             self.assertEqual(make_socket.call_count, 2)
+
+    def test_ping_reconnects_after_eof_without_replaying_the_failed_request(self):
+        client = LatticeClient()
+        old, fresh = Mock(), Mock()
+        truncated = iter([b"LAT"])
+        old.recv.side_effect = lambda _count: next(truncated, b"")
+        response = WireFrame(Opcode.ACK, flags=0, sequence_id=2, payload=b"").encode()
+        fresh.recv.side_effect = [response[:7], response[7:]]
+        with patch("pylattice.client.socket.socket", side_effect=[old, fresh]) as make_socket:
+            with self.assertRaisesRegex(ConnectionResetError, "receiving frame"):
+                client.ping()
+            self.assertEqual(make_socket.call_count, 1)
+            self.assertTrue(client.ping())
+            self.assertEqual(make_socket.call_count, 2)
+        old.close.assert_called_once_with()
+        old.sendall.assert_called_once()
+        fresh.sendall.assert_called_once()
 
     def test_crc32c_standard_rfc_vector(self):
         data = b"123456789"

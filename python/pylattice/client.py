@@ -24,34 +24,45 @@ class LatticeClient:
 
     def connect(self):
         with self._lock:
-            if self._sock is None:
-                s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                try:
-                    s.connect((self.host, self.port))
-                except OSError:
-                    s.close()
-                    raise
-                self._sock = s
+            self._connect_locked()
+
+    def _connect_locked(self):
+        if self._sock is None:
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            try:
+                s.connect((self.host, self.port))
+            except OSError:
+                s.close()
+                raise
+            self._sock = s
 
     def close(self):
         with self._lock:
-            if self._sock is not None:
-                try:
-                    self._sock.close()
-                except Exception:
-                    pass
+            self._close_locked()
+
+    def _close_locked(self):
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            except OSError:
+                pass
+            finally:
                 self._sock = None
 
     def send_frame(self, frame: WireFrame) -> WireFrame:
-        self.connect()
         encoded = frame.encode()
         with self._lock:
+            self._connect_locked()
             assert self._sock is not None
-            self._sock.sendall(encoded)
-
-            header_bytes = self._recv_exact(24)
-            payload_len = int.from_bytes(header_bytes[16:20], byteorder="big")
-            payload_bytes = self._recv_exact(payload_len) if payload_len > 0 else b""
+            try:
+                self._sock.sendall(encoded)
+                header_bytes = self._recv_exact(24)
+                payload_len = int.from_bytes(header_bytes[16:20], byteorder="big")
+                payload_bytes = self._recv_exact(payload_len) if payload_len > 0 else b""
+            except OSError:
+                # This request may have reached the server. Do not replay it.
+                self._close_locked()
+                raise
 
             full_frame = header_bytes + payload_bytes
             reply, _ = WireFrame.decode(full_frame)
