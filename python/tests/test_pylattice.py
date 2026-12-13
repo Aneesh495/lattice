@@ -2,6 +2,7 @@
 test_pylattice.py: Unit and Wire Integration Tests for Python Client SDK
 """
 
+import socket
 import unittest
 from unittest.mock import Mock, patch
 from pylattice.client import LatticeClient
@@ -30,6 +31,17 @@ class DummyClient:
 
 
 class TestPyLattice(unittest.TestCase):
+
+    def test_connect_uses_ipv6_address_candidates(self):
+        ipv6 = ("2001:db8::10", 9000, 0, 0)
+        addresses = [(socket.AF_INET6, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ipv6)]
+        client = LatticeClient(host="mesh.example")
+        with patch("pylattice.client.socket.getaddrinfo", return_value=addresses), \
+             patch("pylattice.client.socket.socket") as make_socket:
+            client.connect()
+        make_socket.assert_called_once_with(socket.AF_INET6, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+        make_socket.return_value.connect.assert_called_once_with(ipv6)
+        client.close()
 
     def test_connect_closes_failed_socket_and_can_retry(self):
         client = LatticeClient()
