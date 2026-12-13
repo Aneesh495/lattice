@@ -28,13 +28,9 @@ class LatticeClient:
 
     def _connect_locked(self):
         if self._sock is None:
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            try:
-                s.connect((self.host, self.port))
-            except OSError:
-                s.close()
-                raise
-            self._sock = s
+            # Use the resolver's address families and close failed candidates
+            # before trying the next endpoint. Never replay a connected write.
+            self._sock = socket.create_connection((self.host, self.port))
 
     def close(self):
         with self._lock:
