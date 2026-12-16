@@ -41,6 +41,11 @@ class GrainProxy:
             return reply.payload.decode("utf-8")
 
     def __getattr__(self, name: str):
+        # Python tooling probes magic attributes locally, not as grain methods.
+        # Explicit invoke() is still available for unusual remote method names.
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
+
         def caller(*args):
             return self.invoke(name, *args)
         return caller

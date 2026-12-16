@@ -2,6 +2,8 @@
 test_pylattice.py: Unit and Wire Integration Tests for Python Client SDK
 """
 
+import copy
+import inspect
 import socket
 import unittest
 from unittest.mock import Mock, patch
@@ -111,6 +113,20 @@ class TestPyLattice(unittest.TestCase):
         encoded[-1] ^= 0xFF
         with self.assertRaises(ValueError):
             WireFrame.decode(bytes(encoded))
+
+    def test_grain_proxy_python_introspection_does_not_wrap(self):
+        client = DummyClient()
+        proxy = GrainProxy(client, "Example", "key")
+        self.assertIs(inspect.unwrap(proxy), proxy)
+        self.assertIsNone(client.last_sent_frame)
+
+    def test_grain_proxy_copy_stays_local(self):
+        client = DummyClient()
+        proxy = GrainProxy(client, "Example", "key")
+        duplicate = copy.deepcopy(proxy)
+        self.assertIsNone(client.last_sent_frame)
+        self.assertIsInstance(duplicate, GrainProxy)
+        self.assertEqual(duplicate.grain_id, proxy.grain_id)
 
     def test_grain_proxy_dynamic_invocation(self):
         client = DummyClient()
