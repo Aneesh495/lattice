@@ -24,7 +24,7 @@ class GrainProxy:
             "method": method_name,
             "args": list(args),
         }
-        payload_bytes = json.dumps(payload_dict).encode("utf-8")
+        payload_bytes = json.dumps(payload_dict, allow_nan=False).encode("utf-8")
         frame = WireFrame(
             opcode=Opcode.GRAIN_MESSAGE,
             flags=0,

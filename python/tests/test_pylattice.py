@@ -114,6 +114,16 @@ class TestPyLattice(unittest.TestCase):
         with self.assertRaises(ValueError):
             WireFrame.decode(bytes(encoded))
 
+    def test_nonfinite_grain_argument_does_not_use_the_transport(self):
+        client = DummyClient()
+        proxy = GrainProxy(client, "Example", "key")
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "JSON compliant"):
+                proxy.echo({"values": [value]})
+        self.assertIsNone(client.last_sent_frame)
+        self.assertEqual(client.seq, 0)
+        self.assertEqual(proxy.echo({"values": [1.25]})["status"], "ok")
+
     def test_grain_proxy_python_introspection_does_not_wrap(self):
         client = DummyClient()
         proxy = GrainProxy(client, "Example", "key")
