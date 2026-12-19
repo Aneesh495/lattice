@@ -2,6 +2,7 @@
 client.py: Client Connection and Grain Factory for Lattice Clusters
 """
 
+import math
 import socket
 import threading
 from typing import Optional
@@ -10,7 +11,11 @@ from .proxy import GrainProxy
 
 
 class LatticeClient:
-    def __init__(self, host: str = "127.0.0.1", port: int = 9000):
+    def __init__(self, host: str = "127.0.0.1", port: int = 9000, *, timeout: Optional[float] = None):
+        """Optional socket timeout in seconds; by default keep the socket library policy."""
+        if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
+            raise ValueError("socket timeout must be finite and positive")
+        self._timeout = timeout
         self.host = host
         self.port = port
         self._sock: Optional[socket.socket] = None
@@ -30,7 +35,11 @@ class LatticeClient:
         if self._sock is None:
             # Use the resolver's address families and close failed candidates
             # before trying the next endpoint. Never replay a connected write.
-            self._sock = socket.create_connection((self.host, self.port))
+            address = (self.host, self.port)
+            if self._timeout is None:
+                self._sock = socket.create_connection(address)
+            else:
+                self._sock = socket.create_connection(address, timeout=self._timeout)
 
     def close(self):
         with self._lock:
