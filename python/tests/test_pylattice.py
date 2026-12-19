@@ -45,6 +45,22 @@ class TestPyLattice(unittest.TestCase):
         make_socket.return_value.connect.assert_called_once_with(ipv6)
         client.close()
 
+    def test_socket_timeout_is_explicit_and_does_not_replay_a_request(self):
+        client = LatticeClient(timeout=0.25)
+        connection = Mock()
+        connection.recv.side_effect = TimeoutError("response did not arrive")
+        with patch("pylattice.client.socket.create_connection", return_value=connection) as connect:
+            with self.assertRaises(TimeoutError):
+                client.ping()
+        connect.assert_called_once_with(("127.0.0.1", 9000), timeout=0.25)
+        connection.sendall.assert_called_once()
+        connection.close.assert_called_once_with()
+
+    def test_invalid_socket_timeout_is_rejected_before_connect(self):
+        for timeout in (0.0, -1.0, float("nan"), float("inf")):
+            with self.subTest(timeout=timeout), self.assertRaisesRegex(ValueError, "positive"):
+                LatticeClient(timeout=timeout)
+
     def test_connect_closes_failed_socket_and_can_retry(self):
         client = LatticeClient()
         with patch("pylattice.client.socket.socket") as make_socket:
