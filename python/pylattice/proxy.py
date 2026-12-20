@@ -40,6 +40,12 @@ class GrainProxy:
         except Exception:
             return reply.payload.decode("utf-8")
 
+    def __deepcopy__(self, memo):
+        # A proxy is an address; cloning its live socket/client is not meaningful.
+        clone = type(self)(self._client, self._grain_type, self._key)
+        memo[id(self)] = clone
+        return clone
+
     def __getattr__(self, name: str):
         # Python tooling probes magic attributes locally, not as grain methods.
         # Explicit invoke() is still available for unusual remote method names.
