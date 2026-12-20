@@ -154,6 +154,16 @@ class TestPyLattice(unittest.TestCase):
         self.assertIsInstance(duplicate, GrainProxy)
         self.assertEqual(duplicate.grain_id, proxy.grain_id)
 
+    def test_copy_of_real_client_proxy_keeps_live_client_without_connecting(self):
+        client = LatticeClient()
+        proxy = client.grain("Example", "key")
+        with patch("pylattice.client.socket.create_connection") as connect:
+            duplicate = copy.deepcopy(proxy)
+            connect.assert_not_called()
+        self.assertIsNot(duplicate, proxy)
+        self.assertIs(duplicate._client, client)
+        self.assertEqual(duplicate.grain_id, "Example/key")
+
     def test_grain_proxy_dynamic_invocation(self):
         client = DummyClient()
         proxy = GrainProxy(client, "BankAccount", "acc-500")
