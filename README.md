@@ -201,17 +201,13 @@ gst -q examples/iot_fleet/run_iot_fleet.st
 ```python
 from pylattice import LatticeClient
 
-# Connect to running Lattice cluster node
-client = LatticeClient(host="127.0.0.1", port=9000)
-
-# Obtain transparent proxy to Account virtual grain
-account = client.grain("Account", "acc-9042")
-
-# Invoke turns seamlessly
-account.openWithHolder("Grace Hopper", "USD")
-account.deposit(5000)
-balance = account.balance()
-print(f"Current Balance: ${balance}")
+# Open the connection on first use and close it when the block exits.
+with LatticeClient(host="127.0.0.1", port=9000) as client:
+    account = client.grain("Account", "acc-9042")
+    account.openWithHolder("Grace Hopper", "USD")
+    account.deposit(5000)
+    balance = account.balance()
+    print(f"Current Balance: ${balance}")
 ```
 
 ---

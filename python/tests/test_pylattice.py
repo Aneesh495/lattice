@@ -34,6 +34,28 @@ class DummyClient:
 
 class TestPyLattice(unittest.TestCase):
 
+    def test_client_context_closes_on_normal_and_exceptional_exit(self):
+        for fail in (False, True):
+            with self.subTest(fail=fail):
+                client = LatticeClient()
+                connection = Mock()
+                with patch("pylattice.client.socket.create_connection", return_value=connection) as dial:
+                    def use_client():
+                        with client as active:
+                            self.assertIs(active, client)
+                            dial.assert_not_called()
+                            active.connect()
+                            if fail:
+                                raise RuntimeError("application failure")
+                    if fail:
+                        with self.assertRaisesRegex(RuntimeError, "application failure"):
+                            use_client()
+                    else:
+                        use_client()
+                dial.assert_called_once()
+                connection.close.assert_called_once()
+                self.assertIsNone(client._sock)
+
     def test_connect_uses_ipv6_address_candidates(self):
         ipv6 = ("2001:db8::10", 9000, 0, 0)
         addresses = [(socket.AF_INET6, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ipv6)]

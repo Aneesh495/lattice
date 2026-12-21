@@ -22,6 +22,13 @@ class LatticeClient:
         self._seq = 0
         self._lock = threading.Lock()
 
+    def __enter__(self) -> "LatticeClient":
+        """Keep the lazy connection policy inside the client context."""
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        self.close()
+
     def next_sequence(self) -> int:
         with self._lock:
             self._seq += 1
