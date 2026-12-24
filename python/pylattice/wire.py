@@ -9,6 +9,7 @@ from typing import Tuple
 MAGIC = b"LATX"
 VERSION = 1
 HEADER_SIZE = 24
+MAX_PAYLOAD_SIZE = 16 * 1024 * 1024
 
 
 class Opcode(IntEnum):
@@ -63,6 +64,8 @@ class WireFrame:
 
     def encode(self) -> bytes:
         payload_len = len(self.payload)
+        if payload_len > MAX_PAYLOAD_SIZE:
+            raise ValueError("Invalid payload length: exceeds protocol limit")
         header_without_crc = struct.pack(
             ">4sBBHQI",
             MAGIC,
@@ -78,7 +81,7 @@ class WireFrame:
         return header + self.payload
 
     @classmethod
-    def decode(cls, data: bytes) -> Tuple["WireFrame", int]:
+    def payload_length(cls, data: bytes) -> int:
         if len(data) < HEADER_SIZE:
             raise ValueError("Buffer underflow: insufficient header bytes")
 
@@ -90,6 +93,14 @@ class WireFrame:
         if ver != VERSION:
             raise ValueError(f"Unsupported protocol version: {ver}")
 
+        if payload_len > MAX_PAYLOAD_SIZE:
+            raise ValueError("Invalid payload length: exceeds protocol limit")
+        return payload_len
+
+    @classmethod
+    def decode(cls, data: bytes) -> Tuple["WireFrame", int]:
+        payload_len = cls.payload_length(data)
+        _, _, op, flags, seq, _, crc = struct.unpack(">4sBBHQII", data[:HEADER_SIZE])
         total_size = HEADER_SIZE + payload_len
         if len(data) < total_size:
             raise ValueError("Buffer underflow: incomplete payload")

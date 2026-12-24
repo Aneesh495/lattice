@@ -6,7 +6,7 @@ import math
 import socket
 import threading
 from typing import Optional
-from .wire import WireFrame, Opcode
+from .wire import WireFrame, Opcode, HEADER_SIZE
 from .proxy import GrainProxy
 
 
@@ -68,17 +68,18 @@ class LatticeClient:
             assert self._sock is not None
             try:
                 self._sock.sendall(encoded)
-                header_bytes = self._recv_exact(24)
-                payload_len = int.from_bytes(header_bytes[16:20], byteorder="big")
+                header_bytes = self._recv_exact(HEADER_SIZE)
+                payload_len = WireFrame.payload_length(header_bytes)
                 payload_bytes = self._recv_exact(payload_len) if payload_len > 0 else b""
-            except OSError:
+                reply, _ = WireFrame.decode(header_bytes + payload_bytes)
+                if reply.sequence_id != frame.sequence_id:
+                    raise ValueError("Reply sequence does not match request")
+                return reply
+            except (OSError, ValueError):
                 # This request may have reached the server. Do not replay it.
                 self._close_locked()
                 raise
 
-            full_frame = header_bytes + payload_bytes
-            reply, _ = WireFrame.decode(full_frame)
-            return reply
 
     def _recv_exact(self, count: int) -> bytes:
         buf = bytearray()

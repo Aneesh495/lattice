@@ -5,6 +5,7 @@ test_pylattice.py: Unit and Wire Integration Tests for Python Client SDK
 import copy
 import inspect
 import socket
+import struct
 import unittest
 from unittest.mock import Mock, patch
 from pylattice.client import LatticeClient
@@ -111,6 +112,49 @@ class TestPyLattice(unittest.TestCase):
         old.close.assert_called_once_with()
         old.sendall.assert_called_once()
         fresh.sendall.assert_called_once()
+
+    def test_reply_header_must_be_valid_before_reading_payload(self):
+        for header in (
+            struct.pack(">4sBBHQII", b"NOPE", 1, 3, 0, 1, 1, 0),
+            struct.pack(">4sBBHQII", b"LATX", 2, 3, 0, 1, 1, 0),
+            struct.pack(">4sBBHQII", b"LATX", 1, 3, 0, 1, 16777217, 0),
+        ):
+            with self.subTest(header=header):
+                connection = Mock()
+                connection.recv.side_effect = [header, TimeoutError("unwanted payload read")]
+                client = LatticeClient()
+                with patch("pylattice.client.socket.create_connection", return_value=connection):
+                    with self.assertRaises(ValueError):
+                        client.ping()
+                connection.recv.assert_called_once_with(24)
+                connection.close.assert_called_once()
+                self.assertIsNone(client._sock)
+
+    def test_invalid_crc_or_sequence_disconnects_without_retry(self):
+        for wrong in (
+            WireFrame(Opcode.ACK, 0, 2, b"").encode(),
+            WireFrame(Opcode.ACK, 0, 1, b"X").encode()[:-1] + b"Y",
+        ):
+            with self.subTest(wrong=wrong):
+                first, second = Mock(), Mock()
+                first.recv.side_effect = [wrong[:24], wrong[24:]]
+                second.recv.return_value = WireFrame(Opcode.ACK, 0, 2, b"").encode()
+                client = LatticeClient()
+                with patch("pylattice.client.socket.create_connection", side_effect=[first, second]):
+                    with self.assertRaises(ValueError):
+                        client.ping()
+                    self.assertIsNone(client._sock)
+                    self.assertTrue(client.ping())
+                first.close.assert_called_once()
+                first.sendall.assert_called_once()
+                second.sendall.assert_called_once()
+
+    def test_wire_payload_length_limit_matches_spec(self):
+        malformed = struct.pack(">4sBBHQII", b"LATX", 1, 3, 0, 1, 16777217, 0)
+        with self.assertRaisesRegex(ValueError, "payload length"):
+            WireFrame.decode(malformed)
+        with self.assertRaisesRegex(ValueError, "payload length"):
+            WireFrame(Opcode.ACK, 0, 1, bytes(16777217)).encode()
 
     def test_crc32c_standard_rfc_vector(self):
         data = b"123456789"
